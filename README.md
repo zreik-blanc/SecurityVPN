@@ -35,8 +35,15 @@ Needs Docker only.
 ```
 scripts/up.sh       # build, generate keys, start the network
 scripts/demo.sh     # the presentation run, press Enter between steps
+scripts/browser.sh  # optional: Chrome browsing from inside the lab
 docker compose -f lab/compose.yaml down    # stop
 ```
+
+`browser.sh` opens Chrome with `allowed.test` and `blocked.test`. Its traffic
+leaves from the lab's client, so reloading a tab during the demo shows the
+same block and the same bypass as the terminal. In step 6 the tab stays
+blocked, because the SSH proxy only carries the one program pointed at it.
+Step 7 points the browser at the proxy, and the tab loads.
 
 ## What the demo shows
 
@@ -47,6 +54,7 @@ docker compose -f lab/compose.yaml down    # stop
    server's address, and the ISP sees only encrypted UDP.
 5. The ISP blocks WireGuard, and the VPN stops working.
 6. The site loads through the SSH proxy instead.
+7. The browser is pointed at the proxy, and the site loads there too.
 
 Every step checks its own outcome. `DEMO_NO_PAUSE=1 scripts/demo.sh` runs
 without pauses and exits non-zero if any step did not behave as described.
@@ -68,9 +76,10 @@ lab/.env           every address and port, defined once
 lab/compose.yaml   the four containers and two networks
 lab/censor.sh      the ISP's forwarding and blocking rules
 lab/server.sh      WireGuard and sshd on the VPN server
-lab/client.sh      the client's route through the ISP
+lab/client.sh      the client's route through the ISP, and the browser proxy
 lab/site.conf      the web server
 scripts/up.sh      keys, configs, start
 scripts/demo.sh    the presentation run
+scripts/browser.sh Chrome, browsing as the lab's client
 secrets/           generated keys and configs, never committed
 ```

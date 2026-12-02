@@ -13,6 +13,8 @@ REQUEST_TIMEOUT=5
 CAPTURE_SECONDS=3
 WG_BLOCK_RULE=(FORWARD -p udp --dport "$WG_PORT" -j DROP)
 PROXY=(--socks5-hostname "localhost:$SOCKS_PORT")
+BROWSER_PROXY=(--proxy "http://localhost:$BROWSER_PROXY_PORT")
+BROWSER_PROXY_CONF=/etc/tinyproxy.conf
 
 client() { "${COMPOSE[@]}" exec -T client "$@"; }
 censor() { "${COMPOSE[@]}" exec -T censor "$@"; }
@@ -24,7 +26,18 @@ fi
 
 # Return the lab to its starting state. Runs first and on every exit, so an
 # interrupted demo never leaves the next one broken.
+# browser_via_ssh_proxy <on|off>: whether the browser's traffic is sent on
+# through the SSH proxy. tinyproxy rereads its config on SIGUSR1.
+browser_via_ssh_proxy() {
+  client sed -i '/^upstream /d' "$BROWSER_PROXY_CONF"
+  if [[ $1 == on ]]; then
+    client sh -c "echo 'upstream socks5 localhost:$SOCKS_PORT' >>$BROWSER_PROXY_CONF"
+  fi
+  client pkill -USR1 tinyproxy
+}
+
 reset_lab() {
+  browser_via_ssh_proxy off 2>/dev/null || true
   client pkill ssh 2>/dev/null || true
   client wg-quick down wg0 >/dev/null 2>&1 || true
   censor iptables -D "${WG_BLOCK_RULE[@]}" 2>/dev/null || true
@@ -105,5 +118,14 @@ echo "A proxy carries one program's traffic. Without it, the site is still block
 visit blocked "$BLOCKED_SITE"
 echo "Through the proxy:"
 visit reachable "$BLOCKED_SITE" "${PROXY[@]}"
+pause
+
+step "7. Pointing the browser at the proxy"
+echo "The browser is still blocked until it is told to use the proxy. Now it is:"
+browser_via_ssh_proxy on
+sleep 1
+visit reachable "$BLOCKED_SITE" "${BROWSER_PROXY[@]}"
+echo "Reload $BLOCKED_SITE in the browser. The proxy stays up until you press Enter."
+pause
 
 printf '\nDemo complete.\n'

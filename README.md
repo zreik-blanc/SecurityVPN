@@ -1,7 +1,7 @@
 # SecurityVPN
 
 A censorship lab in Docker. A simulated ISP blocks a website by name, and a
-WireGuard VPN we deploy ourselves gets past the block. When the ISP blocks
+self-deployed WireGuard VPN gets past the block. When the ISP blocks
 WireGuard too, a SOCKS proxy over SSH on port 443 still gets through.
 
 Built for a class presentation. The cryptography is WireGuard's and OpenSSH's.
@@ -24,7 +24,7 @@ and a repeatable demo. It runs on one machine and needs no cloud account.
 - **censor** is the ISP. It forwards traffic and resets any connection that
   mentions `blocked.test`, the way real censors match the site name in an
   HTTPS handshake.
-- **server** is our VPN server abroad. It runs WireGuard and sshd.
+- **server** is the VPN server abroad. It runs WireGuard and sshd.
 - **site** is one web server answering for both names. Blocking is by name,
   not by address.
 

@@ -22,7 +22,7 @@ services:
       home: { ipv4_address: "${CENSOR_HOME_IP}" }
       internet: { ipv4_address: "${CENSOR_INTERNET_IP}" }
 
-  # Our VPN server, abroad.
+  # The VPN server, abroad.
   server:
     <<: *node
     command: server.sh

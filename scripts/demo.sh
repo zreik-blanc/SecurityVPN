@@ -91,7 +91,7 @@ echo "Same server, same address. The ISP sees the name and resets the connection
 visit blocked "$BLOCKED_SITE"
 pause
 
-step "3. Raising the WireGuard tunnel to our server"
+step "3. Raising the WireGuard tunnel to my server"
 client wg-quick up wg0 2>&1 | sed 's/^/  /'
 pause
 

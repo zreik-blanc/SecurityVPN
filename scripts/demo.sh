@@ -1,112 +1,109 @@
 #!/usr/bin/env bash
-# The presentation run: a blocked site fails directly, then loads through the
-# VPN, then loads through the SSH proxy.
+# The presentation run. Each step states what should happen and the script
+# exits non-zero if it does not, so a full run is also the project's test.
+# DEMO_NO_PAUSE=1 runs it without waiting for Enter.
 set -euo pipefail
-# shellcheck source=config.sh
-source "$(dirname "$0")/config.sh"
 
-if [[ $# -ne 1 || $1 != https://* ]]; then
-  # https only: a blocked http site can answer with the ISP's block page,
-  # which looks like success.
-  echo "Usage: scripts/demo.sh <blocked-https-url>" >&2
-  exit 2
+REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)
+COMPOSE=(docker compose -f "$REPO_ROOT/lab/compose.yaml")
+# shellcheck source=../lab/.env
+source "$REPO_ROOT/lab/.env"
+
+REQUEST_TIMEOUT=5
+CAPTURE_SECONDS=3
+WG_BLOCK_RULE=(FORWARD -p udp --dport "$WG_PORT" -j DROP)
+PROXY=(--socks5-hostname "localhost:$SOCKS_PORT")
+
+client() { "${COMPOSE[@]}" exec -T client "$@"; }
+censor() { "${COMPOSE[@]}" exec -T censor "$@"; }
+
+if ! client true 2>/dev/null; then
+  echo "The lab is not running. Run scripts/up.sh first." >&2
+  exit 1
 fi
-URL=$1
-SOCKS_WAIT_SECONDS=10
 
-ip=$(server_ip)
-[[ -s $CLIENT_CONF ]] || { echo "No client config. Run scripts/setup-server.sh first." >&2; exit 1; }
-
-ssh_pid=
-tunnel_raised=0
-cleanup() {
-  if [[ -n $ssh_pid ]]; then kill "$ssh_pid" 2>/dev/null || true; fi
-  if ((tunnel_raised)); then
-    sudo wg-quick down "$CLIENT_CONF" >/dev/null 2>&1 ||
-      echo "Could not lower the tunnel. Run: sudo wg-quick down $CLIENT_CONF" >&2
-  fi
+# Return the lab to its starting state. Runs first and on every exit, so an
+# interrupted demo never leaves the next one broken.
+reset_lab() {
+  client pkill ssh 2>/dev/null || true
+  client wg-quick down wg0 >/dev/null 2>&1 || true
+  censor iptables -D "${WG_BLOCK_RULE[@]}" 2>/dev/null || true
 }
-trap cleanup EXIT
+trap reset_lab EXIT
 trap 'exit 130' INT
+reset_lab
 
-step() { printf '\n== %s ==\n' "$1"; }
-pause() { read -r -p "[Enter to continue] " _; }
+step() { printf '\n\033[1m== %s ==\033[0m\n' "$1"; }
+pause() { [[ -n ${DEMO_NO_PAUSE:-} ]] || read -r -p "[Enter] " _; }
 
-# reachable [extra curl args]: true when the site answers at all. Over https
-# any status, even 403, means the real site completed a TLS handshake with us.
-# Blocking shows up as no answer: a timeout, a reset or a certificate error,
-# which curl reports as status 000.
-NO_RESPONSE=000
-reachable() {
-  local code
-  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time "$REQUEST_TIMEOUT" "$@" "$URL") || true
-  [[ -n $code && $code != "$NO_RESPONSE" ]]
-}
-# show_result [extra curl args]: prints the outcome and returns it.
-show_result() {
-  if reachable "$@"; then
-    echo "$URL  ->  REACHABLE"
+# visit <reachable|blocked> <site> [curl args]: request the site from the
+# client and fail the demo if the outcome is not the expected one.
+visit() {
+  local expected=$1 site=$2 actual=blocked body
+  shift 2
+  if body=$(client curl -s --max-time "$REQUEST_TIMEOUT" "$@" "http://$site/"); then
+    actual=reachable
+    echo "  $body"
   else
-    echo "$URL  ->  BLOCKED"
-    return 1
+    echo "  $site: no answer, the connection was cut"
+  fi
+  if [[ $actual != "$expected" ]]; then
+    echo "UNEXPECTED: $site should be $expected here" >&2
+    exit 1
   fi
 }
 
-# Start from a clean state so step 1 shows the real home address.
-sudo wg-quick down "$CLIENT_CONF" >/dev/null 2>&1 || true
-
-step "1. Public IP address without the VPN"
-public_ip; echo
-pause
-
-step "2. Requesting the site directly"
-if show_result; then
-  echo "This site is not blocked on this connection. Pick another."
-  exit 1
-fi
-pause
-
-step "3. Raising the WireGuard tunnel"
-tunnel_raised=1
-sudo wg-quick up "$CLIENT_CONF"
-"$(dirname "$0")/check.sh"
-pause
-
-step "4. Public IP address through the VPN (server is $ip)"
-public_ip; echo
-pause
-
-step "5. Requesting the site through the VPN"
-show_result || true
-pause
-
-step "6. Lowering the tunnel"
-sudo wg-quick down "$CLIENT_CONF"
-tunnel_raised=0
-pause
-
-step "7. Same request through the SSH proxy on port $SSH_ALT_PORT"
-if nc -z localhost "$SOCKS_PORT" 2>/dev/null; then
-  echo "Port $SOCKS_PORT is already in use. Close what uses it and run again." >&2
-  exit 1
-fi
-ssh "${SSH_OPTS[@]}" -N -D "$SOCKS_PORT" -p "$SSH_ALT_PORT" \
-  -o ExitOnForwardFailure=yes -o BatchMode=yes "$ADMIN_USER@$ip" &
-ssh_pid=$!
-for ((i = 0; i < SOCKS_WAIT_SECONDS; i++)); do
-  nc -z localhost "$SOCKS_PORT" 2>/dev/null && break
+# watch_isp <command...>: run the command while capturing the client's
+# traffic at the ISP, then show what the ISP could read.
+watch_isp() {
+  local capture
+  capture=$(mktemp)
+  censor timeout "$CAPTURE_SECONDS" tcpdump -n -l -A -i any \
+    "host $CLIENT_HOME_IP and (tcp port 80 or udp port $WG_PORT)" >"$capture" 2>/dev/null &
   sleep 1
-done
-if ! kill -0 "$ssh_pid" 2>/dev/null; then
-  echo "The SSH proxy did not start." >&2
-  exit 1
-fi
-# --socks5-hostname resolves the name on the server. Plain --socks5 would
-# ask the ISP's DNS and hit the block again.
-proxy=(--socks5-hostname "localhost:$SOCKS_PORT")
-echo "Public IP address through the proxy:"
-public_ip "${proxy[@]}"; echo
-show_result "${proxy[@]}" || true
+  "$@"
+  wait || true
+  echo "  What the ISP saw on the wire:"
+  grep -E -m 2 'Host: |UDP, length' "$capture" | sed 's/^/    /' || echo "    nothing"
+  rm -f "$capture"
+}
 
-echo
-echo "Demo complete."
+step "1. An ordinary site, straight through the ISP"
+echo "The ISP can read the site name in the request."
+watch_isp visit reachable "$ALLOWED_SITE"
+pause
+
+step "2. The blocked site, straight through the ISP"
+echo "Same server, same address. The ISP sees the name and resets the connection."
+visit blocked "$BLOCKED_SITE"
+pause
+
+step "3. Raising the WireGuard tunnel to our server"
+client wg-quick up wg0 2>&1 | sed 's/^/  /'
+pause
+
+step "4. The blocked site, through the VPN"
+echo "The request now leaves from the VPN server's address ($SERVER_IP)."
+watch_isp visit reachable "$BLOCKED_SITE"
+echo "Encrypted UDP only: no site name for the ISP to match."
+pause
+
+step "5. The ISP starts blocking WireGuard itself"
+echo "Real censors do this by recognising WireGuard's packets."
+censor iptables -I "${WG_BLOCK_RULE[@]}"
+visit blocked "$BLOCKED_SITE"
+pause
+
+step "6. Fallback: a SOCKS proxy over SSH on port $SSH_PORT"
+client wg-quick down wg0 >/dev/null 2>&1
+# The lab server gets new host keys on every start, so there is no stored
+# key to check against. A real server needs host key checking left on.
+client ssh -i /root/ssh_key -f -N -D "$SOCKS_PORT" -p "$SSH_PORT" \
+  -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+  -o ExitOnForwardFailure=yes "root@$SERVER_IP"
+echo "A proxy carries one program's traffic. Without it, the site is still blocked:"
+visit blocked "$BLOCKED_SITE"
+echo "Through the proxy:"
+visit reachable "$BLOCKED_SITE" "${PROXY[@]}"
+
+printf '\nDemo complete.\n'

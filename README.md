@@ -1,79 +1,76 @@
 # SecurityVPN
 
-A self-hosted WireGuard VPN on a rented Azure server, with an SSH SOCKS5 proxy
-on port 443 as a fallback. Built for a class presentation: it shows a website
-that is blocked on the local connection loading through a tunnel we deployed.
+A censorship lab in Docker. A simulated ISP blocks a website by name, and a
+WireGuard VPN we deploy ourselves gets past the block. When the ISP blocks
+WireGuard too, a SOCKS proxy over SSH on port 443 still gets through.
 
-The cryptography is WireGuard's and OpenSSH's. This project is the deployment:
-the scripts, the configuration, and a repeatable demo.
+Built for a class presentation. The cryptography is WireGuard's and OpenSSH's.
+This project is the deployment around them: the network, the configuration,
+and a repeatable demo. It runs on one machine and needs no cloud account.
 
-## Prerequisites
-
-- macOS with Homebrew
-- An Azure subscription (Azure for Students works)
+## The network
 
 ```
-brew install azure-cli wireguard-tools wireguard-go
-az login
+ home network                    internet
+ ┌────────┐     ┌────────┐     ┌────────────┐
+ │ client ├─────┤ censor ├──┬──┤ VPN server │
+ └────────┘     │ (ISP)  │  │  └────────────┘
+                └────────┘  │  ┌────────────┐
+                            └──┤ web server │  allowed.test, blocked.test
+                               └────────────┘
 ```
 
-## Run order
+- **client** is the laptop at home. All its traffic goes through the ISP.
+- **censor** is the ISP. It forwards traffic and resets any connection that
+  mentions `blocked.test`, the way real censors match the site name in an
+  HTTPS handshake.
+- **server** is our VPN server abroad. It runs WireGuard and sshd.
+- **site** is one web server answering for both names. Blocking is by name,
+  not by address.
+
+## Run it
+
+Needs Docker only.
 
 ```
-scripts/create-server.sh             # make the server, about a minute
-scripts/setup-server.sh              # install WireGuard, write secrets/vpn0.conf
-scripts/demo.sh https://blocked.example   # the presentation run
-scripts/teardown.sh                  # delete the server
-```
-
-`demo.sh` asks for your Mac password, because raising a tunnel changes the
-system's routes. It waits for Enter between steps.
-
-Run `teardown.sh` after every session. The server costs money while it exists.
-
-To use the VPN outside the demo:
-
-```
-sudo wg-quick up secrets/vpn0.conf
-scripts/check.sh
-sudo wg-quick down secrets/vpn0.conf
+scripts/up.sh       # build, generate keys, start the network
+scripts/demo.sh     # the presentation run, press Enter between steps
+docker compose -f lab/compose.yaml down    # stop
 ```
 
 ## What the demo shows
 
-1. Your public IP address
-2. The blocked site failing
-3. The tunnel coming up
-4. Your public IP address, now the server's
-5. The site loading through the VPN
-6. The tunnel going down
-7. The same site loading through the SSH proxy, for networks that block WireGuard
+1. An ordinary site loads, and the ISP can read its name on the wire.
+2. The blocked site is cut off.
+3. The WireGuard tunnel comes up.
+4. The blocked site loads through the VPN. The request now comes from the
+   server's address, and the ISP sees only encrypted UDP.
+5. The ISP blocks WireGuard, and the VPN stops working.
+6. The site loads through the SSH proxy instead.
 
-Pick a site that is blocked on your connection on the day, and give its
-`https://` address. The demo stops early if the site turns out to be reachable.
+Every step checks its own outcome. `DEMO_NO_PAUSE=1 scripts/demo.sh` runs
+without pauses and exits non-zero if any step did not behave as described.
 
-## Troubleshooting
+## What is simplified
 
-- **Pages stall or load partly.** Lower `CLIENT_MTU` to `1280` in
-  `scripts/config.sh` and run `scripts/setup-server.sh` again.
-- **Server creation fails with a size or region error.** Student subscriptions
-  restrict some of them. Run `scripts/teardown.sh`, then try another:
-  `LOCATION=germanywestcentral VM_SIZE=Standard_B2ats_v2 scripts/create-server.sh`
-- **Presenting over a video call.** Join the call from a second device. Raising
-  the tunnel on the Mac that carries the call will drop it.
-- **IPv6-only sites fail while connected.** IPv6 is sent into the tunnel and
-  dropped so that it cannot leak around the VPN.
+- Sites use plain HTTP, so the censor matches the `Host` header. Real censors
+  match the same name in the TLS handshake of an HTTPS connection.
+- The censor blocks WireGuard by its port. Real ones recognise the shape of
+  its packets, which works on any port.
+- The lab's SSH proxy would also be recognisable to a real censor. Tools that
+  disguise traffic as ordinary HTTPS exist for that case.
+- Name lookup is a fixed hosts entry. Real censors also tamper with DNS.
 
 ## Layout
 
 ```
-scripts/config.sh            shared settings
-scripts/create-server.sh     Azure server and firewall rules
-scripts/setup-server.sh      keys, provisioning, client config
-scripts/remote/provision.sh  runs on the server
-scripts/check.sh             verifies a running tunnel
-scripts/demo.sh              the presentation run
-scripts/teardown.sh          deletes the server
-tests/test_config.sh         local tests, no server needed
-secrets/                     generated keys and configs, never committed
+lab/.env           every address and port, defined once
+lab/compose.yaml   the four containers and two networks
+lab/censor.sh      the ISP's forwarding and blocking rules
+lab/server.sh      WireGuard and sshd on the VPN server
+lab/client.sh      the client's route through the ISP
+lab/site.conf      the web server
+scripts/up.sh      keys, configs, start
+scripts/demo.sh    the presentation run
+secrets/           generated keys and configs, never committed
 ```

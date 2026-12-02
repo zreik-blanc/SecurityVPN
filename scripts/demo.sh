@@ -41,7 +41,7 @@ pause() { [[ -n ${DEMO_NO_PAUSE:-} ]] || read -r -p "[Enter] " _; }
 visit() {
   local expected=$1 site=$2 actual=blocked body
   shift 2
-  if body=$(client curl -s --max-time "$REQUEST_TIMEOUT" "$@" "http://$site/"); then
+  if body=$(client curl -s --max-time "$REQUEST_TIMEOUT" "$@" "http://$site/text"); then
     actual=reachable
     echo "  $body"
   else

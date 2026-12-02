@@ -38,6 +38,9 @@ services:
     <<: *node
     command: client.sh
     depends_on: [censor, server, site]
+    # Reachable from this machine only.
+    ports:
+      - "127.0.0.1:${BROWSER_PROXY_PORT}:${BROWSER_PROXY_PORT}"
     volumes:
       - ../secrets/client:/secrets:ro
     networks:

@@ -1,0 +1,58 @@
+name: securityvpn
+
+x-node: &node
+  image: securityvpn-lab
+  build: .
+  init: true
+  env_file: .env
+  cap_add: [NET_ADMIN]
+  # Stands in for DNS: both names live on the same web server, as on a real CDN.
+  extra_hosts:
+    - "${BLOCKED_SITE}:${SITE_IP}"
+    - "${ALLOWED_SITE}:${SITE_IP}"
+
+services:
+  # The ISP. Routes the client's traffic and blocks one site by name.
+  censor:
+    <<: *node
+    command: censor.sh
+    sysctls:
+      net.ipv4.ip_forward: 1
+    networks:
+      home: { ipv4_address: "${CENSOR_HOME_IP}" }
+      internet: { ipv4_address: "${CENSOR_INTERNET_IP}" }
+
+  # Our VPN server, abroad.
+  server:
+    <<: *node
+    command: server.sh
+    sysctls:
+      net.ipv4.ip_forward: 1
+    volumes:
+      - ../secrets/server:/secrets:ro
+    networks:
+      internet: { ipv4_address: "${SERVER_IP}" }
+
+  # The laptop at home.
+  client:
+    <<: *node
+    command: client.sh
+    depends_on: [censor, server, site]
+    volumes:
+      - ../secrets/client:/secrets:ro
+    networks:
+      home: { ipv4_address: "${CLIENT_HOME_IP}" }
+
+  # A web server that answers for both site names and reports who asked.
+  site:
+    image: nginx:1.29-alpine
+    volumes:
+      - ./site.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      internet: { ipv4_address: "${SITE_IP}" }
+
+networks:
+  home:
+    ipam: { config: [{ subnet: "${HOME_SUBNET}" }] }
+  internet:
+    ipam: { config: [{ subnet: "${INTERNET_SUBNET}" }] }

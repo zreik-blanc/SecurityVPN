@@ -2,6 +2,8 @@
 # The ISP: forwards the home network to the internet and censors by name.
 set -euo pipefail
 
+real-packets.sh
+
 # Customers share the ISP's address on the internet.
 iptables -t nat -A POSTROUTING -s "$HOME_SUBNET" ! -d "$HOME_SUBNET" -j MASQUERADE
 

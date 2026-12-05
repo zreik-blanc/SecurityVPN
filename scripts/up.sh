@@ -69,4 +69,9 @@ CONF
 
 # Recreate so every run starts from a clean network with the current keys.
 "${COMPOSE[@]}" up --detach --force-recreate --wait
+
+# The web server's image has no network tools, so apply the same packet
+# settings to it from a helper that joins its network.
+docker run --rm --cap-add NET_ADMIN --network "container:$("${COMPOSE[@]}" ps -q site)" \
+  securityvpn-lab real-packets.sh
 echo "Lab is up. Next: scripts/demo.sh"

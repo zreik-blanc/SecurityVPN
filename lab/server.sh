@@ -2,6 +2,8 @@
 # The VPN server: a WireGuard endpoint, plus sshd for the fallback proxy.
 set -euo pipefail
 
+real-packets.sh
+
 install -m 600 /secrets/wg0.conf /etc/wireguard/wg0.conf
 wg-quick up wg0
 

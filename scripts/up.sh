@@ -14,7 +14,7 @@ source "$REPO_ROOT/lab/.env"
 wg_tool() { docker run --rm -i securityvpn-lab wg "$@"; }
 
 umask 077
-mkdir -p "$SECRETS/server" "$SECRETS/client" "$SECRETS/site"
+mkdir -p "$SECRETS/server" "$SECRETS/client" "$SECRETS/site" "$REPO_ROOT/data"
 
 # Each side's private key is mounted only into its own container.
 [[ -s $SECRETS/server/wg.key ]] || wg_tool genkey >"$SECRETS/server/wg.key"

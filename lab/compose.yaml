@@ -18,6 +18,10 @@ services:
     command: censor.sh
     sysctls:
       net.ipv4.ip_forward: 1
+    # The AI censor's code, and the traffic it records and learns from.
+    volumes:
+      - ./ai:/ai:ro
+      - ../data:/data
     networks:
       home: { ipv4_address: "${CENSOR_HOME_IP}" }
       internet: { ipv4_address: "${CENSOR_INTERNET_IP}" }
@@ -43,6 +47,7 @@ services:
       - "127.0.0.1:${BROWSER_PROXY_PORT}:${BROWSER_PROXY_PORT}"
     volumes:
       - ../secrets/client:/secrets:ro
+      - ./ai:/ai:ro
     networks:
       home: { ipv4_address: "${CLIENT_HOME_IP}" }
 

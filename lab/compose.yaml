@@ -51,6 +51,8 @@ services:
     image: nginx:1.29-alpine
     volumes:
       - ./site.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./site-init.sh:/docker-entrypoint.d/40-blobs.sh:ro
+      - ../secrets/site:/etc/nginx/certs:ro
     networks:
       internet: { ipv4_address: "${SITE_IP}" }
 

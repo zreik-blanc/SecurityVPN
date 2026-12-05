@@ -14,7 +14,7 @@ source "$REPO_ROOT/lab/.env"
 wg_tool() { docker run --rm -i securityvpn-lab wg "$@"; }
 
 umask 077
-mkdir -p "$SECRETS/server" "$SECRETS/client"
+mkdir -p "$SECRETS/server" "$SECRETS/client" "$SECRETS/site"
 
 # Each side's private key is mounted only into its own container.
 [[ -s $SECRETS/server/wg.key ]] || wg_tool genkey >"$SECRETS/server/wg.key"
@@ -22,6 +22,13 @@ mkdir -p "$SECRETS/server" "$SECRETS/client"
 [[ -s $SECRETS/client/ssh_key ]] ||
   ssh-keygen -q -t ed25519 -N '' -C securityvpn-lab -f "$SECRETS/client/ssh_key"
 cp "$SECRETS/client/ssh_key.pub" "$SECRETS/server/authorized_keys"
+
+# A self-signed certificate, so the lab's site also speaks HTTPS.
+CERT_DAYS=365
+[[ -s $SECRETS/site/site.crt ]] ||
+  docker run --rm -v "$SECRETS/site:/out" securityvpn-lab openssl req -x509 \
+    -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days "$CERT_DAYS" \
+    -subj "/CN=$ALLOWED_SITE" -keyout /out/site.key -out /out/site.crt 2>/dev/null
 
 server_pub=$(wg_tool pubkey <"$SECRETS/server/wg.key")
 client_pub=$(wg_tool pubkey <"$SECRETS/client/wg.key")

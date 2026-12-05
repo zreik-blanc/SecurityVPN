@@ -59,6 +59,32 @@ Step 7 points the browser at the proxy, and the tab loads.
 Every step checks its own outcome. `DEMO_NO_PAUSE=1 scripts/demo.sh` runs
 without pauses and exits non-zero if any step did not behave as described.
 
+## The AI censor
+
+The censor in the main demo blocks WireGuard by its port. A real one cannot
+rely on that, so the lab also has a censor that learns to recognise tunnels.
+It is a random forest classifier that sees only packet sizes and directions:
+no addresses, no ports, no protocol, no content.
+
+```
+scripts/ai.sh collect   # record 100 sessions each of web, WireGuard and SSH traffic
+scripts/ai.sh train     # train, test on unseen connections, print the benchmark
+scripts/ai.sh demo      # the live censor: allows browsing, blocks both tunnels
+scripts/ai.sh watch     # leave it running and try things yourself
+```
+
+`train` writes the results to `data/report.md`: accuracy, a confusion matrix,
+and which features gave the traffic away. The live censor judges each
+connection once, on its first 16 packets. Connections that end sooner are
+never judged and get through.
+
+While `demo` or `watch` runs, http://localhost:8090 shows what the censor
+sees: each connection's packets, how sure the model is of each kind of
+traffic, and its verdict. `ai.sh` opens it for you.
+
+Every kind of traffic fetches the same mix of HTTP and HTTPS pages, so the
+only difference the model can learn is how the traffic is carried.
+
 ## What is simplified
 
 - Sites use plain HTTP, so the censor matches the `Host` header. Real censors
@@ -67,6 +93,9 @@ without pauses and exits non-zero if any step did not behave as described.
   its packets, which works on any port.
 - The lab's SSH proxy would also be recognisable to a real censor. Tools that
   disguise traffic as ordinary HTTPS exist for that case.
+- The AI censor is trained and tested on the lab's own traffic: one site, one
+  browser, one network. Real traffic is far more varied, so its accuracy
+  here is an upper bound, not what a real censor would get.
 - Name lookup is a fixed hosts entry. Real censors also tamper with DNS.
 
 ## Layout
@@ -78,8 +107,12 @@ lab/censor.sh      the ISP's forwarding and blocking rules
 lab/server.sh      WireGuard and sshd on the VPN server
 lab/client.sh      the client's route through the ISP, and the browser proxy
 lab/site.conf      the web server
+lab/ai/            the AI censor: traffic generator, parser, trainer, detector, live page
+lab/real-packets.sh  makes Docker's network carry realistic packet sizes
 scripts/up.sh      keys, configs, start
 scripts/demo.sh    the presentation run
 scripts/browser.sh Chrome, browsing as the lab's client
+scripts/ai.sh      record, train and run the AI censor
+data/              recorded traffic, model and results, never committed
 secrets/           generated keys and configs, never committed
 ```

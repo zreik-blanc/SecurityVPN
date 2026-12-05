@@ -16,6 +16,8 @@ KINDS=(web wireguard ssh)
 DEFAULT_SESSIONS=100
 CHAIN=AI_CENSOR
 WATCH_LOG=/data/watch.log
+PAGE_URL="http://localhost:$INSPECTOR_PORT"
+PAGE_WAIT_TRIES=20    # half seconds to wait for the detector to serve its page
 SSH_TIMEOUT=6         # seconds; a censor can drop ssh mid-handshake, where it would hang
 # What the censor can see: the client's packets, sizes only (-q).
 CAPTURE="tcpdump -l -tt -n -q -i any 'host $CLIENT_HOME_IP and (tcp or udp)' 2>/dev/null"
@@ -27,6 +29,20 @@ if ! censor true 2>/dev/null; then
   echo "The lab is not running. Run scripts/up.sh first." >&2
   exit 1
 fi
+
+# The censor's live page. Unattended runs (DEMO_NO_PAUSE) only print the address.
+show_page() {
+  echo "Live page: $PAGE_URL"
+  if [[ -z ${DEMO_NO_PAUSE:-} ]] && command -v open >/dev/null; then
+    # The detector serves the page, and only once its model is loaded. A
+    # browser that asks sooner shows an error page that never retries.
+    for ((i = 0; i < PAGE_WAIT_TRIES; i++)); do
+      curl -so /dev/null "$PAGE_URL" && break
+      sleep 0.5
+    done
+    open "$PAGE_URL"
+  fi
+}
 
 need_model() {
   censor test -s /data/model.pkl ||
@@ -71,6 +87,7 @@ watch() {
   trap censor_off EXIT
   censor_on
   echo "The AI censor is watching. Ctrl-C to stop."
+  show_page &
   censor sh -c "$CAPTURE | python3 -u /ai/detect.py --block"
 }
 
@@ -82,6 +99,7 @@ demo() {
   censor_on
   "${COMPOSE[@]}" exec -d censor sh -c "$CAPTURE | python3 -u /ai/detect.py --block >$WATCH_LOG 2>&1"
   sleep 2
+  show_page
 
   local shown=0
   # Print what the censor decided since the last call.

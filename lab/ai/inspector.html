@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Censor Inspector</title>
+<link rel="icon" href="data:,">
+<style>
+  /* The deck's dark-slide palette: teal means allowed, terracotta blocked. */
+  :root {
+    --ink: #22252B;
+    --panel: #2A2E35;
+    --line: #3A3F48;
+    --text: #F1EEE7;
+    --grey: #A9AEB9;
+    --quiet: #6B7080;
+    --teal: #7FCBBF;
+    --terracotta: #F0957A;
+    --mono: 'JetBrains Mono', 'SF Mono', Menlo, monospace;
+    --sans: 'Space Grotesk', 'Inter', -apple-system, 'Helvetica Neue', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--ink); color: var(--text); font-family: var(--sans); padding: 40px 48px 32px; min-height: 100vh; }
+
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; flex-wrap: wrap; margin-bottom: 36px; }
+  .kicker { font-size: 14px; font-weight: 600; letter-spacing: 2px; color: var(--grey); text-transform: uppercase; display: flex; align-items: center; gap: 10px; }
+  .live { width: 10px; height: 10px; border-radius: 50%; background: var(--quiet); }
+  .on .live { background: var(--terracotta); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.3; } }
+  h1 { font-size: 44px; font-weight: 600; letter-spacing: -1px; margin: 10px 0 12px; }
+  .sees { font-size: 18px; color: var(--grey); }
+  .sees b { color: var(--text); font-weight: 600; }
+  .counts { display: flex; gap: 40px; }
+  .count { text-align: right; }
+  .count span { display: block; font-family: var(--mono); font-size: 56px; font-weight: 600; line-height: 1; }
+  .count small { font-size: 14px; letter-spacing: 2px; text-transform: uppercase; color: var(--grey); }
+  #allowed { color: var(--teal); }
+  #blocked { color: var(--terracotta); }
+
+  .grid { display: grid; grid-template-columns: minmax(220px, 1.1fr) minmax(300px, 2fr) minmax(260px, 1.3fr) 150px; gap: 32px; align-items: center; }
+  .heads { font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: var(--quiet); padding: 0 24px 12px; border-bottom: 1px solid var(--line); }
+
+  .row { padding: 18px 24px; border-bottom: 1px solid var(--line); border-left: 4px solid transparent; animation: arrive 400ms ease-out both; transition: background 600ms, border-color 600ms; }
+  @keyframes arrive { from { opacity: 0; transform: translateY(-8px); } }
+  .row.allowed { border-left-color: var(--teal); }
+  .row.blocked { border-left-color: var(--terracotta); background: rgba(240, 149, 122, 0.07); }
+  .row.blocked.fresh { animation: flash 1.2s ease-out; }
+  @keyframes flash { from { background: rgba(240, 149, 122, 0.35); } }
+
+  .dest { font-family: var(--mono); font-size: 18px; }
+  .dest small { display: block; font-family: var(--sans); font-size: 14px; color: var(--grey); margin-top: 4px; }
+
+  /* Packet shape: sent packets rise from the middle line, received ones hang below it. */
+  .shape { display: grid; grid-template-columns: repeat(16, 1fr); gap: 4px; height: 64px; position: relative; }
+  .shape::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--line); }
+  .slot { display: flex; flex-direction: column; }
+  .half { flex: 1; display: flex; }
+  .half.up { align-items: flex-end; }
+  .half.down { align-items: flex-start; }
+  .bar { width: 100%; border-radius: 2px; transform-origin: bottom; animation: grow 250ms ease-out both; }
+  .down .bar { transform-origin: top; }
+  @keyframes grow { from { transform: scaleY(0); } }
+  .up .bar { background: var(--text); }
+  .down .bar { background: var(--grey); }
+
+  .odds { display: grid; grid-template-columns: 90px 1fr 44px; gap: 6px 10px; align-items: center; font-size: 14px; color: var(--grey); }
+  .odds .track { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .odds .fill { height: 100%; width: 0; background: var(--quiet); transition: width 700ms ease-out; }
+  .odds .pct { font-family: var(--mono); text-align: right; }
+  .odds .top { color: var(--text); }
+  .allowed .odds .top + .track .fill { background: var(--teal); }
+  .blocked .odds .top + .track .fill { background: var(--terracotta); }
+
+  .verdict { font-family: var(--mono); font-size: 14px; color: var(--grey); }
+  .badge { display: inline-block; padding: 8px 14px; border-radius: 6px; font-size: 15px; font-weight: 600; letter-spacing: 1px; }
+  .allowed .badge { color: var(--teal); border: 2px solid var(--teal); }
+  .blocked .badge { color: var(--ink); background: var(--terracotta); }
+  .verdict small { display: block; margin-top: 6px; }
+
+  .row.unjudged { opacity: 0.5; }
+
+  #empty { color: var(--grey); font-size: 18px; padding: 48px 24px; }
+
+  footer { margin-top: 40px; display: flex; gap: 48px; flex-wrap: wrap; align-items: flex-start; }
+  footer h2 { font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: var(--quiet); font-weight: 600; margin-bottom: 12px; }
+  .features { display: grid; grid-template-columns: auto 160px 48px; gap: 8px 14px; align-items: center; font-size: 15px; color: var(--grey); }
+  .features .track { height: 6px; border-radius: 3px; background: var(--line); }
+  .features .fill { height: 100%; border-radius: 3px; background: var(--grey); }
+  .features .pct { font-family: var(--mono); text-align: right; }
+  .legend { font-size: 15px; color: var(--grey); line-height: 1.8; }
+  .key { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 8px; vertical-align: -1px; }
+
+  @media (max-width: 900px) {
+    body { padding: 24px 16px; }
+    .grid { grid-template-columns: 1fr; gap: 14px; }
+    .heads { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <p class="kicker" id="status"><span class="live"></span><span id="status-text">Connecting to the censor</span></p>
+    <h1>AI traffic inspector</h1>
+    <p class="sees">Sees <b>packet sizes and directions</b>. Does not see <b>content, names or ports</b>.</p>
+  </div>
+  <div class="counts">
+    <div class="count"><span id="allowed">0</span><small>allowed</small></div>
+    <div class="count"><span id="blocked">0</span><small>blocked</small></div>
+  </div>
+</header>
+
+<div class="grid heads"><div>Connection</div><div>First 16 packets</div><div>What the AI thinks</div><div>Verdict</div></div>
+<main id="rows"></main>
+<p id="empty">Waiting for traffic from the home network.</p>
+
+<footer>
+  <div>
+    <h2>What the AI looks at most</h2>
+    <div class="features" id="features"></div>
+  </div>
+  <div>
+    <h2>Reading the shape</h2>
+    <p class="legend"><span class="key" style="background: var(--text)"></span>sent by the laptop, above the line<br>
+      <span class="key" style="background: var(--grey)"></span>received, below the line<br>
+      Bar height is packet size, up to 1500 bytes.</p>
+  </div>
+</footer>
+
+<script>
+const WINDOW = 16;
+const MAX_SIZE = 1500;    // bytes; a full Ethernet packet
+const MIN_BAR = 3;        // percent, so empty packets still show
+const QUIET_MS = 4000;    // a connection silent this long before packet 16 has ended
+const KINDS = [['web', 'Web'], ['wireguard', 'WireGuard'], ['ssh', 'SSH']];
+
+const rows = document.getElementById('rows');
+const flows = new Map();
+let hosts = {};
+let tally = { allowed: 0, blocked: 0 };
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function reset(hello) {
+  rows.replaceChildren();
+  flows.clear();
+  tally = { allowed: 0, blocked: 0 };
+  hosts = hello.hosts;
+  showTally();
+  document.getElementById('empty').hidden = false;
+  const list = document.getElementById('features');
+  list.replaceChildren();
+  const largest = hello.features[0][1];
+  for (const [name, weight] of hello.features) {
+    const track = el('div', 'track');
+    const fill = el('div', 'fill');
+    fill.style.width = `${(weight / largest) * 100}%`;
+    track.append(fill);
+    list.append(el('span', '', name), track, el('span', 'pct', `${Math.round(weight * 100)}%`));
+  }
+}
+
+function addFlow(event) {
+  const row = el('div', 'grid row');
+  const dest = el('div', 'dest', event.to);
+  dest.append(el('small', '', `${hosts[event.to.split(':')[0]] || 'unknown host'} · ${event.transport.toUpperCase()}`));
+  const shape = el('div', 'shape');
+  for (let i = 0; i < WINDOW; i++) {
+    const slot = el('div', 'slot');
+    slot.append(el('div', 'half up'), el('div', 'half down'));
+    shape.append(slot);
+  }
+  const odds = el('div', 'odds');
+  const verdict = el('div', 'verdict', 'reading 0/16');
+  row.append(dest, shape, odds, verdict);
+  rows.prepend(row);
+  document.getElementById('empty').hidden = true;
+  const flow = { row, shape, odds, verdict, lastSeen: 0, judged: false };
+  flows.set(event.id, flow);
+  return flow;
+}
+
+function addPacket(event) {
+  const flow = flows.get(event.id) || addFlow(event);
+  const slot = flow.shape.children[event.n - 1];
+  const half = slot.querySelector(event.size >= 0 ? '.up' : '.down');
+  const bar = el('div', 'bar');
+  bar.style.height = `${Math.max(MIN_BAR, Math.min(1, Math.abs(event.size) / MAX_SIZE) * 100)}%`;
+  bar.title = `${Math.abs(event.size)} bytes`;
+  half.append(bar);
+  flow.verdict.textContent = `reading ${event.n}/16`;
+  flow.lastSeen = Date.now();
+  flow.row.classList.remove('unjudged');
+}
+
+// The censor judges at packet 16, so a shorter connection is never judged
+// and gets through. Say so instead of leaving the row "reading" forever.
+setInterval(() => {
+  for (const flow of flows.values()) {
+    if (flow.judged || flow.row.classList.contains('unjudged')) continue;
+    if (Date.now() - flow.lastSeen < QUIET_MS) continue;
+    flow.row.classList.add('unjudged');
+    flow.verdict.textContent = 'ended early';
+    flow.verdict.append(el('small', '', 'not judged'));
+  }
+}, 1000);
+
+function addVerdict(event, fresh) {
+  const flow = flows.get(event.id);
+  if (!flow) return;
+  flow.judged = true;
+  flow.row.classList.remove('unjudged');
+  const best = Math.max(...Object.values(event.odds));
+  for (const [kind, name] of KINDS) {
+    const p = event.odds[kind] || 0;
+    const label = el('span', p === best ? 'top' : '', name);
+    const track = el('div', 'track');
+    const fill = el('div', 'fill');
+    track.append(fill);
+    flow.odds.append(label, track, el('span', 'pct', `${Math.round(p * 100)}%`));
+    // Set the width a frame later so the bar animates from empty.
+    requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = `${p * 100}%`; }));
+  }
+  const outcome = event.blocked ? 'blocked' : 'allowed';
+  flow.row.classList.add(outcome);
+  if (fresh && event.blocked) flow.row.classList.add('fresh');
+  flow.verdict.replaceChildren(el('span', 'badge', event.blocked ? 'BLOCKED' : 'ALLOWED'));
+  const name = KINDS.find(([kind]) => kind === event.label)[1];
+  flow.verdict.append(el('small', '', `looks like ${name}`));
+  tally[outcome]++;
+  showTally();
+}
+
+function showTally() {
+  document.getElementById('allowed').textContent = tally.allowed;
+  document.getElementById('blocked').textContent = tally.blocked;
+}
+
+function setStatus(live, text) {
+  document.getElementById('status').classList.toggle('on', live);
+  document.getElementById('status-text').textContent = text;
+}
+
+// The censor replays its whole history after "hello", so only events that
+// arrive after the replay count as fresh. A short quiet gap marks the end.
+let replaying = true;
+let replayTimer;
+let source;
+function connect() {
+  source = new EventSource('/events');
+  source.onopen = () => setStatus(true, 'ISP censor · live');
+  source.onerror = () => setStatus(false, 'Censor not running · retrying');
+  source.onmessage = (message) => {
+    const event = JSON.parse(message.data);
+    if (event.type === 'hello') { reset(event); replaying = true; }
+    if (event.type === 'packet') addPacket(event);
+    if (event.type === 'verdict') addVerdict(event, !replaying);
+    clearTimeout(replayTimer);
+    replayTimer = setTimeout(() => { replaying = false; }, 300);
+  };
+}
+// A browser allows six connections per host, and each open tab holds one.
+// Hidden tabs let go, so tabs left over from rehearsals cannot lock out a new one.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) source.close();
+  else connect();
+});
+connect();
+</script>
+</body>
+</html>

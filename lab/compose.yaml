@@ -35,6 +35,8 @@ services:
     command: server.sh
     sysctls:
       net.ipv4.ip_forward: 1
+    # OpenVPN, unlike WireGuard, needs the kernel's TUN device.
+    devices: [/dev/net/tun]
     volumes:
       - ../secrets/server:/secrets:ro
     networks:
@@ -45,6 +47,7 @@ services:
     <<: *node
     command: client.sh
     depends_on: [censor, server, site]
+    devices: [/dev/net/tun]
     # Reachable from this machine only.
     ports:
       - "127.0.0.1:${BROWSER_PROXY_PORT}:${BROWSER_PROXY_PORT}"

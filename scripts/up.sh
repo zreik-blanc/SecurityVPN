@@ -23,12 +23,22 @@ mkdir -p "$SECRETS/server" "$SECRETS/client" "$SECRETS/site" "$REPO_ROOT/data"
   ssh-keygen -q -t ed25519 -N '' -C securityvpn-lab -f "$SECRETS/client/ssh_key"
 cp "$SECRETS/client/ssh_key.pub" "$SECRETS/server/authorized_keys"
 
-# A self-signed certificate, so the lab's site also speaks HTTPS.
 CERT_DAYS=365
-[[ -s $SECRETS/site/site.crt ]] ||
-  docker run --rm -v "$SECRETS/site:/out" securityvpn-lab openssl req -x509 \
-    -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days "$CERT_DAYS" \
-    -subj "/CN=$ALLOWED_SITE" -keyout /out/site.key -out /out/site.crt 2>/dev/null
+# self_signed <dir> <name> <common name>: a key and certificate, made once.
+self_signed() {
+  [[ -s $1/$2.crt ]] ||
+    docker run --rm -v "$1:/out" securityvpn-lab openssl req -x509 \
+      -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days "$CERT_DAYS" \
+      -subj "/CN=$3" -keyout "/out/$2.key" -out "/out/$2.crt" 2>/dev/null
+}
+fingerprint() { docker run --rm -i securityvpn-lab openssl x509 -noout -fingerprint -sha256 <"$1" | cut -d= -f2; }
+
+# So the lab's site also speaks HTTPS.
+self_signed "$SECRETS/site" site "$ALLOWED_SITE"
+# OpenVPN, for the benchmark. Each side trusts the other's certificate by its
+# fingerprint, so no certificate authority is needed.
+self_signed "$SECRETS/server" ovpn server
+self_signed "$SECRETS/client" ovpn client
 
 server_pub=$(wg_tool pubkey <"$SECRETS/server/wg.key")
 client_pub=$(wg_tool pubkey <"$SECRETS/client/wg.key")
@@ -65,6 +75,41 @@ PublicKey = $server_pub
 Endpoint = $SERVER_IP:$WG_PORT
 AllowedIPs = 0.0.0.0/0
 PersistentKeepalive = $KEEPALIVE
+CONF
+
+# OpenVPN reads every packet in one user-space thread. With the system's
+# default buffers, bursts overflowed the client's UDP buffer and the server's
+# tunnel queue during the benchmark, and each loss slowed TCP down.
+OVPN_TUNING="sndbuf 4194304
+rcvbuf 4194304
+txqueuelen 4000"
+
+cat >"$SECRETS/server/ovpn.conf" <<CONF
+dev tun
+proto udp
+port $OVPN_PORT
+ifconfig $OVPN_SERVER_IP $OVPN_CLIENT_IP
+tls-server
+dh none
+cert /secrets/ovpn.crt
+key /secrets/ovpn.key
+peer-fingerprint $(fingerprint "$SECRETS/client/ovpn.crt")
+$OVPN_TUNING
+CONF
+
+# redirect-gateway sends everything into the tunnel, except the server itself.
+cat >"$SECRETS/client/ovpn.conf" <<CONF
+dev tun
+proto udp
+remote $SERVER_IP $OVPN_PORT
+nobind
+ifconfig $OVPN_CLIENT_IP $OVPN_SERVER_IP
+tls-client
+cert /secrets/ovpn.crt
+key /secrets/ovpn.key
+peer-fingerprint $(fingerprint "$SECRETS/server/ovpn.crt")
+redirect-gateway def1
+$OVPN_TUNING
 CONF
 
 # Recreate so every run starts from a clean network with the current keys.

@@ -42,7 +42,8 @@ for ((n = 0; n < sessions; n++)); do
     ssh)
       # ConnectTimeout only covers the TCP connect. If the censor drops the
       # connection mid-handshake, ssh would wait forever without timeout.
-      timeout "$FETCH_TIMEOUT" ssh -i /root/ssh_key -f -N -D "$SOCKS_PORT" -p "$SSH_PORT" \
+      # SIGINT, because bash prints "Terminated" for a child ended by SIGTERM.
+      timeout -s INT "$FETCH_TIMEOUT" ssh -i /root/ssh_key -f -N -D "$SOCKS_PORT" -p "$SSH_PORT" \
         -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
         -o ConnectTimeout="$FETCH_TIMEOUT" "root@$SERVER_IP" 2>/dev/null || continue
       for ((i = 0; i < SOCKS_WAIT_TRIES; i++)); do

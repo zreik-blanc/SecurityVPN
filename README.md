@@ -24,7 +24,8 @@ and a repeatable demo. It runs on one machine and needs no cloud account.
 - **censor** is the ISP. It forwards traffic and resets any connection that
   mentions `blocked.test`, the way real censors match the site name in an
   HTTPS handshake.
-- **server** is the VPN server abroad. It runs WireGuard and sshd.
+- **server** is the VPN server abroad. It runs WireGuard and sshd, and
+  OpenVPN while the benchmark runs.
 - **site** is one web server answering for both names. Blocking is by name,
   not by address.
 
@@ -85,6 +86,48 @@ traffic, and its verdict. `ai.sh` opens it for you.
 Every kind of traffic fetches the same mix of HTTP and HTTPS pages, so the
 only difference the model can learn is how the traffic is carried.
 
+## Benchmark
+
+```
+scripts/bench.sh    # about a minute, writes data/bench.md
+```
+
+It reaches the same site four ways: with no tunnel, through WireGuard,
+through OpenVPN and through the SSH proxy. OpenVPN is the classic VPN to
+compare WireGuard against. The server runs it only during the benchmark.
+
+On my laptop (Docker Desktop, 4 cores). Each cell is the median, with the
+lowest and highest run in brackets:
+
+| Way | Setup to first page (ms) | One small request (ms) | Download (Mbit/s) | Extra bytes on the wire |
+|---|---|---|---|---|
+| no tunnel | 87 (85–89) | 83 (81–86) | 3623 (2976–3795) | 4.8% |
+| WireGuard | 140 (138–143) | 84 (82–89) | 2596 (2380–2809) | 10.5% |
+| OpenVPN | 1415 (543–1543) | 86 (82–89) | 844 (508–901) | 12.4% |
+| SSH proxy | 622 (617–631) | 121 (113–127) | 1624 (1485–1757) | 5.0% |
+
+Setup and requests ran with the ISP adding 20 ms each way, so a round trip
+to the server takes 40 ms. The 50 MB downloads ran without the delay.
+
+- **Setup.** WireGuard's handshake is one round trip, and it holds the first
+  packet until the handshake is done. OpenVPN's TLS handshake takes several,
+  and its client starts sending about 40 ms before the server is ready. The
+  server drops that first packet ("Key not initialized (yet), dropping
+  packet" in its log) and TCP sends it again after 1 s. That happened in 4
+  of 5 runs. The other run took 543 ms. SSH needs a key exchange and a login
+  before the proxy is ready.
+- **Requests.** Inside a VPN a request takes the same two round trips as
+  without one. Through the SSH proxy it takes a third, but only when
+  requests follow each other at once, as they do here: each new one waits
+  for the previous connection to finish closing. Spaced 0.2 s apart, they
+  take 85 ms.
+- **Downloads.** OpenVPN and SSH were each limited by one process using a
+  full core: the server's `openvpn` and `sshd`. WireGuard runs in the kernel
+  and spread its work over several cores. This OpenVPN build cannot hand
+  encryption to the kernel.
+- **Extra bytes.** Each VPN adds its own headers to every packet. The SSH
+  proxy carries a stream instead of packets, so it adds almost nothing.
+
 ## What is simplified
 
 - Sites use plain HTTP, so the censor matches the `Host` header. Real censors
@@ -109,10 +152,12 @@ lab/client.sh      the client's route through the ISP, and the browser proxy
 lab/site.conf      the web server
 lab/ai/            the AI censor: traffic generator, parser, trainer, detector, live page
 lab/real-packets.sh  makes Docker's network carry realistic packet sizes
+lab/bench/         the benchmark's measurements, run inside the client
 scripts/up.sh      keys, configs, start
 scripts/demo.sh    the presentation run
 scripts/browser.sh Chrome, browsing as the lab's client
 scripts/ai.sh      record, train and run the AI censor
+scripts/bench.sh   the benchmark: no tunnel, WireGuard, OpenVPN, SSH proxy
 data/              recorded traffic, model and results, never committed
 secrets/           generated keys and configs, never committed
 ```

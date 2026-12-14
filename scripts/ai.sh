@@ -8,9 +8,9 @@
 set -euo pipefail
 
 REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)
-COMPOSE=(docker compose -f "$REPO_ROOT/lab/compose.yaml")
-# shellcheck source=../lab/.env
-source "$REPO_ROOT/lab/.env"
+COMPOSE=(docker compose -f "$REPO_ROOT/docker/compose.yaml")
+# shellcheck source=../docker/.env
+source "$REPO_ROOT/docker/.env"
 
 KINDS=(web wireguard ssh)
 DEFAULT_SESSIONS=100
@@ -79,7 +79,7 @@ collect() {
 train() {
   censor python3 /ai/train.py
   echo
-  echo "Saved to data/report.md"
+  echo "Saved to benchmarks/results/ai-censor.md"
 }
 
 watch() {

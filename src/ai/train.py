@@ -1,6 +1,6 @@
 """Trains the censor's classifier on recorded traffic and measures it.
 
-Reads /data/<label>.txt, writes /data/model.pkl and /data/report.md.
+Reads /data/<label>.txt, writes /data/model.pkl and /results/ai-censor.md.
 """
 import os
 import pickle
@@ -14,6 +14,7 @@ from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
 from flows import FEATURE_NAMES, features, read_flows, windows
 
 DATA = "/data"
+REPORT = "/results/ai-censor.md"
 LABELS = ["web", "wireguard", "ssh"]
 TEST_SHARE = 0.3
 SEED = 7
@@ -157,7 +158,7 @@ def main():
         "",
     ]
     report = "\n".join(lines)
-    with open(f"{DATA}/report.md", "w") as out:
+    with open(REPORT, "w") as out:
         out.write(report)
     with open(f"{DATA}/model.pkl", "wb") as out:
         pickle.dump(model, out)

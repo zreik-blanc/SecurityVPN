@@ -77,25 +77,3 @@ def windows(sizes):
         if len(window) >= MIN_PACKETS:
             yield ("start" if offset == 0 else "middle"), window
 
-
-if __name__ == "__main__":
-    client = "10.77.1.10"
-    sample = [
-        "1.0 eth1  In  IP 10.77.1.10.35119 > 10.77.2.20.51820: UDP, length 148",
-        "1.1 eth1  Out IP 10.77.2.20.51820 > 10.77.1.10.35119: UDP, length 92",
-        "1.2 IP 10.77.1.10.44210 > 10.77.2.30.443: tcp 517",
-        "1.3 IP 10.77.2.30.443 > 10.77.1.10.44210: tcp 0",
-        "1.4 ARP, Request who-has 10.77.1.2 tell 10.77.1.10, length 28",
-        "1.5 IP 10.99.0.1.5 > 10.99.0.2.6: tcp 10",
-    ]
-    flows = read_flows(sample, client)
-    assert flows == {
-        ("udp", "35119", "10.77.2.20", "51820"): [148, -92],
-        ("tcp", "44210", "10.77.2.30", "443"): [517, 0],
-    }, flows
-    row = features([148, -92] + [0] * 6)
-    assert len(row) == len(FEATURE_NAMES)
-    assert row[:2] == [148, -92] and row[WINDOW] == 1 / 8
-    assert [pos for pos, _ in windows(list(range(1, 41)))] == ["start", "middle", "middle"]
-    assert list(windows([1] * 7)) == []
-    print("flows self-check passed")

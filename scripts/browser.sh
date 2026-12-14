@@ -4,8 +4,8 @@
 set -euo pipefail
 
 REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)
-# shellcheck source=../lab/.env
-source "$REPO_ROOT/lab/.env"
+# shellcheck source=../docker/.env
+source "$REPO_ROOT/docker/.env"
 
 if ! nc -z localhost "$BROWSER_PROXY_PORT" 2>/dev/null; then
   echo "The lab is not running. Run scripts/up.sh first." >&2

@@ -1,0 +1,7 @@
+# Python packages of the AI censor (src/ai) and the benchmark statistics
+# (benchmarks/stats.py). The lab image installs the same versions from
+# Alpine 3.22's packages (docker/Dockerfile); this file is for running that
+# code outside Docker, as CI does.
+numpy==2.2.4
+scikit-learn==1.5.2
+scipy==1.13.1

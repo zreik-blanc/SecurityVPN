@@ -75,9 +75,10 @@ scripts/ai.sh watch     # leave it running and try things yourself
 ```
 
 `train` writes the results to `data/report.md`: accuracy, a confusion matrix,
-and which features gave the traffic away. The live censor judges each
-connection once, on its first 16 packets. Connections that end sooner are
-never judged and get through.
+precision and recall per kind, the spread over 10 random splits, and which
+features gave the traffic away. The live censor judges each connection
+once, on its first 16 packets. Connections that end sooner are never
+judged and get through.
 
 While `demo` or `watch` runs, http://localhost:8090 shows what the censor
 sees: each connection's packets, how sure the model is of each kind of
@@ -89,22 +90,23 @@ only difference the model can learn is how the traffic is carried.
 ## Benchmark
 
 ```
-scripts/bench.sh    # about a minute, writes data/bench.md
+scripts/bench.sh    # about two and a half minutes, writes data/bench.md and data/bench.csv
 ```
 
 It reaches the same site four ways: with no tunnel, through WireGuard,
 through OpenVPN and through the SSH proxy. OpenVPN is the classic VPN to
 compare WireGuard against. The server runs it only during the benchmark.
 
-On my laptop (Docker Desktop, 4 cores). Each cell is the median, with the
-lowest and highest run in brackets:
+On my laptop (Docker Desktop, 4 cores). Each cell is the mean ± standard
+deviation of 10 runs (50 for requests). `data/bench.md` also gives 95%
+confidence intervals and Mann-Whitney U tests against WireGuard:
 
-| Way | Setup to first page (ms) | One small request (ms) | Download (Mbit/s) | Extra bytes on the wire |
+| Way | Setup to first page (ms) | One small request (ms) | Download (Mbit/s) | Extra bytes on the wire (%) |
 |---|---|---|---|---|
-| no tunnel | 87 (85–89) | 83 (81–86) | 3623 (2976–3795) | 4.8% |
-| WireGuard | 140 (138–143) | 84 (82–89) | 2596 (2380–2809) | 10.5% |
-| OpenVPN | 1415 (543–1543) | 86 (82–89) | 844 (508–901) | 12.4% |
-| SSH proxy | 622 (617–631) | 121 (113–127) | 1624 (1485–1757) | 5.0% |
+| no tunnel | 88 ± 2 | 84.2 ± 1.8 | 3415 ± 402 | 4.81 ± 0.08 |
+| WireGuard | 138 ± 2 | 84.9 ± 1.8 | 2578 ± 338 | 10.43 ± 0.41 |
+| OpenVPN | 1550 ± 912 | 85.7 ± 2.9 | 887 ± 196 | 12.50 ± 0.22 |
+| SSH proxy | 641 ± 35 | 120.6 ± 3.0 | 1589 ± 126 | 5.08 ± 0.10 |
 
 Setup and requests ran with the ISP adding 20 ms each way, so a round trip
 to the server takes 40 ms. The 50 MB downloads ran without the delay.
@@ -113,9 +115,9 @@ to the server takes 40 ms. The 50 MB downloads ran without the delay.
   packet until the handshake is done. OpenVPN's TLS handshake takes several,
   and its client starts sending about 40 ms before the server is ready. The
   server drops that first packet ("Key not initialized (yet), dropping
-  packet" in its log) and TCP sends it again after 1 s. That happened in 4
-  of 5 runs. The other run took 543 ms. SSH needs a key exchange and a login
-  before the proxy is ready.
+  packet" in its log) and TCP sends it again after 1 s. That happens in
+  some runs and not others, so OpenVPN's setup ranged from 572 to 2900 ms.
+  SSH needs a key exchange and a login before the proxy is ready.
 - **Requests.** Inside a VPN a request takes the same two round trips as
   without one. Through the SSH proxy it takes a third, but only when
   requests follow each other at once, as they do here: each new one waits

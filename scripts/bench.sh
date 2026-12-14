@@ -15,11 +15,13 @@ COMPOSE=(docker compose -f "$REPO_ROOT/lab/compose.yaml")
 source "$REPO_ROOT/lab/.env"
 
 WAYS=(direct wireguard openvpn ssh)
-SETUP_ROUNDS=5
-REQUEST_ROUNDS=4
+SETUP_ROUNDS=10
+REQUEST_ROUNDS=10
 REQUESTS_PER_ROUND=5
-DOWNLOAD_ROUNDS=5
+DOWNLOAD_ROUNDS=10
 RESULTS=$REPO_ROOT/data/bench.md
+# Every run as "way,metric,value", for anyone redoing the statistics.
+RAW_RESULTS=$REPO_ROOT/data/bench.csv
 # netem's default queue of 1000 packets overflows at full speed with this
 # much delay, and the drops would be measured as the tunnel's fault.
 NETEM_LIMIT=100000
@@ -76,42 +78,37 @@ rounds() {
   done
 }
 
-# spread <file> [column]: "median (lowest–highest)", rounded.
-spread() {
-  cut -d' ' -f"${2:-1}" "$1" | sort -n | awk '{ v[NR] = $1 } END {
-    m = (NR % 2) ? v[(NR + 1) / 2] : (v[NR / 2] + v[NR / 2 + 1]) / 2
-    printf "%.0f (%.0f–%.0f)", m, v[1], v[NR] }'
-}
+# warm_up <setup|download>: one discarded run of every way, so the first
+# measured round does not pay for a cold start. The first direct download
+# after the delay is removed measured a fifth of the speed of the rest.
+warm_up() { for way in "${WAYS[@]}"; do client /bench/measure.sh "$way" "$1" 1 >/dev/null; done; }
 
 cleanup
 openvpn_on
 delay_on
 echo "Connection setup and small requests, with ${BENCH_DELAY_MS} ms added each way..."
+warm_up setup
 rounds "$SETUP_ROUNDS" setup 1
 rounds "$REQUEST_ROUNDS" request "$REQUESTS_PER_ROUND"
 delay_off
 echo "Downloads, without added delay..."
+warm_up download
 rounds "$DOWNLOAD_ROUNDS" download 1
 
-rows=()
 for way in "${WAYS[@]}"; do
-  overhead=$(cut -d' ' -f2 "$raw/$way.download" | sort -n |
-    awk '{ v[NR] = $1 } END { printf "%.1f", (v[int((NR + 1) / 2)] - 1) * 100 }')
-  rows+=("| $way | $(spread "$raw/$way.setup") | $(spread "$raw/$way.request") | $(spread "$raw/$way.download") | $overhead% |")
-done
+  awk -v w="$way" '{ print w ",setup_ms," $1 }' "$raw/$way.setup"
+  awk -v w="$way" '{ print w ",request_ms," $1 }' "$raw/$way.request"
+  awk -v w="$way" '{ print w ",download_mbps," $1; print w ",overhead_pct," ($2 - 1) * 100 }' "$raw/$way.download"
+done >"$RAW_RESULTS"
 rm -r "$raw"
 
 {
   echo "# Benchmark: four ways to reach the site"
   echo
-  echo "Measured on $(date +%Y-%m-%d) in the Docker lab. Each cell is the median, with"
-  echo "the lowest and highest run in brackets, from $SETUP_ROUNDS setups, $((REQUEST_ROUNDS * REQUESTS_PER_ROUND)) small"
-  echo "requests or $DOWNLOAD_ROUNDS downloads of ${BENCH_FILE_KB} KB per way."
+  echo "Measured on $(date +%Y-%m-%d) in the Docker lab, downloading a file of ${BENCH_FILE_KB} KB."
+  echo "Every run is in data/bench.csv."
   echo
-  echo "| Way | Setup to first page (ms) | One small request (ms) | Download speed (Mbit/s) | Extra bytes on the wire |"
-  echo "|---|---|---|---|---|"
-  printf '%s\n' "${rows[@]}"
-  echo
+  client python3 /bench/stats.py <"$RAW_RESULTS"
   echo "- Setup and requests ran with the ISP adding ${BENCH_DELAY_MS} ms in each direction, as"
   echo "  if the VPN server were abroad. Setup is the time from starting the tunnel"
   echo "  to the first page arriving through it."

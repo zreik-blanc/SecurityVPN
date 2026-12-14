@@ -8,6 +8,20 @@ Built for a class presentation. The cryptography is WireGuard's and OpenSSH's.
 This project is the deployment around them: the network, the configuration,
 and a repeatable demo. It runs on one machine and needs no cloud account.
 
+## Features
+
+- A simulated ISP that resets any connection naming a blocked site.
+- A WireGuard VPN that gets past the block, and an SSH SOCKS proxy on TCP
+  port 443 for when the ISP blocks WireGuard's port.
+- A seven-step demo that checks its own outcome at every step, so it is also
+  the end-to-end test.
+- An AI censor: a random forest that recognises WireGuard and SSH tunnels
+  from the sizes and directions of a connection's first 16 packets and blocks
+  them live, with a page that shows its decisions.
+- A benchmark of no tunnel, WireGuard, OpenVPN and the SSH proxy over 10
+  interleaved runs, with confidence intervals and rank tests.
+- Everything in Docker on one machine. No real network is touched.
+
 ## The network
 
 ```
@@ -29,15 +43,18 @@ and a repeatable demo. It runs on one machine and needs no cloud account.
 - **site** is one web server answering for both names. Blocking is by name,
   not by address.
 
+[docs/architecture.md](docs/architecture.md) has a fuller drawing with every
+address, and how each part works.
+
 ## Run it
 
 Needs Docker only.
 
 ```
 scripts/up.sh       # build, generate keys, start the network
-scripts/demo.sh     # the presentation run, press Enter between steps
+tests/demo.sh       # the presentation run, press Enter between steps
 scripts/browser.sh  # optional: Chrome browsing from inside the lab
-docker compose -f lab/compose.yaml down    # stop
+docker compose -f docker/compose.yaml down    # stop
 ```
 
 `browser.sh` opens Chrome with `allowed.test` and `blocked.test`. Its traffic
@@ -57,7 +74,7 @@ Step 7 points the browser at the proxy, and the tab loads.
 6. The site loads through the SSH proxy instead.
 7. The browser is pointed at the proxy, and the site loads there too.
 
-Every step checks its own outcome. `DEMO_NO_PAUSE=1 scripts/demo.sh` runs
+Every step checks its own outcome. `DEMO_NO_PAUSE=1 tests/demo.sh` runs
 without pauses and exits non-zero if any step did not behave as described.
 
 ## The AI censor
@@ -74,7 +91,7 @@ scripts/ai.sh demo      # the live censor: allows browsing, blocks both tunnels
 scripts/ai.sh watch     # leave it running and try things yourself
 ```
 
-`train` writes the results to `data/report.md`: accuracy, a confusion matrix,
+`train` writes the results to `benchmarks/results/ai-censor.md`: accuracy, a confusion matrix,
 precision and recall per kind, the spread over 10 random splits, and which
 features gave the traffic away. The live censor judges each connection
 once, on its first 16 packets. Connections that end sooner are never
@@ -87,10 +104,13 @@ traffic, and its verdict. `ai.sh` opens it for you.
 Every kind of traffic fetches the same mix of HTTP and HTTPS pages, so the
 only difference the model can learn is how the traffic is carried.
 
+The traffic behind the published results is in `data/`, so `train` alone
+reproduces them. `collect` replaces it with a new recording.
+
 ## Benchmark
 
 ```
-scripts/bench.sh    # about two and a half minutes, writes data/bench.md and data/bench.csv
+benchmarks/bench.sh    # about two and a half minutes, writes benchmarks/results/
 ```
 
 It reaches the same site four ways: with no tunnel, through WireGuard,
@@ -98,7 +118,7 @@ through OpenVPN and through the SSH proxy. OpenVPN is the classic VPN to
 compare WireGuard against. The server runs it only during the benchmark.
 
 On my laptop (Docker Desktop, 4 cores). Each cell is the mean ± standard
-deviation of 10 runs (50 for requests). `data/bench.md` also gives 95%
+deviation of 10 runs (50 for requests). `benchmarks/results/bench.md` also gives 95%
 confidence intervals and Mann-Whitney U tests against WireGuard:
 
 | Way | Setup to first page (ms) | One small request (ms) | Download (Mbit/s) | Extra bytes on the wire (%) |
@@ -132,8 +152,10 @@ to the server takes 40 ms. The 50 MB downloads ran without the delay.
 
 ## What is simplified
 
-- Sites use plain HTTP, so the censor matches the `Host` header. Real censors
-  match the same name in the TLS handshake of an HTTPS connection.
+- The censor finds the site name with a plain string match on each packet.
+  That catches the HTTP `Host` header and the name in an HTTPS handshake
+  (SNI), but unlike a real DPI engine it misses a name split across two
+  packets.
 - The censor blocks WireGuard by its port. Real ones recognise the shape of
   its packets, which works on any port.
 - The lab's SSH proxy would also be recognisable to a real censor. Tools that
@@ -146,20 +168,39 @@ to the server takes 40 ms. The 50 MB downloads ran without the delay.
 ## Layout
 
 ```
-lab/.env           every address and port, defined once
-lab/compose.yaml   the four containers and two networks
-lab/censor.sh      the ISP's forwarding and blocking rules
-lab/server.sh      WireGuard and sshd on the VPN server
-lab/client.sh      the client's route through the ISP, and the browser proxy
-lab/site.conf      the web server
-lab/ai/            the AI censor: traffic generator, parser, trainer, detector, live page
-lab/real-packets.sh  makes Docker's network carry realistic packet sizes
-lab/bench/         the benchmark's measurements, run inside the client
-scripts/up.sh      keys, configs, start
-scripts/demo.sh    the presentation run
-scripts/browser.sh Chrome, browsing as the lab's client
-scripts/ai.sh      record, train and run the AI censor
-scripts/bench.sh   the benchmark: no tunnel, WireGuard, OpenVPN, SSH proxy
-data/              recorded traffic, model and results, never committed
-secrets/           generated keys and configs, never committed
+docker/.env            every address and port, defined once
+docker/compose.yaml    the four containers and two networks
+docker/Dockerfile      one image for the client, the censor and the VPN server
+src/censor.sh          the ISP's forwarding and blocking rules
+src/server.sh          WireGuard and sshd on the VPN server
+src/client.sh          the client's route through the ISP, and the browser proxy
+src/site.conf          the web server
+src/real-packets.sh    makes Docker's network carry realistic packet sizes
+src/ai/                the AI censor: traffic generator, parser, trainer, detector, live page
+scripts/up.sh          keys, configs, start
+scripts/browser.sh     Chrome, browsing as the lab's client
+scripts/ai.sh          record, train and run the AI censor
+tests/demo.sh          the presentation run, which is also the end-to-end test
+tests/test_flows.py    unit tests of the AI censor's packet parsing
+benchmarks/bench.sh    the benchmark: no tunnel, WireGuard, OpenVPN, SSH proxy
+benchmarks/            the benchmark's measurement, statistics and chart
+benchmarks/results/    published results: every run, the tables, the chart, the AI censor's report
+data/                  the recorded traffic the AI censor learns from
+docs/                  architecture and user guide
+secrets/               generated keys and configs, never committed
 ```
+
+## Citation
+
+If you use this lab, please cite the chapter it was written for:
+
+> M. E. Er and Ş. Sağıroğlu, "Evading and Detecting Network Censorship: A
+> Reproducible Docker Testbed with WireGuard, SSH and Machine Learning," book
+> chapter for *Hands-On Computer Security*, Gazi University, 2026.
+
+[CITATION.cff](CITATION.cff) describes the software, and GitHub's "Cite this
+repository" button turns it into APA or BibTeX.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

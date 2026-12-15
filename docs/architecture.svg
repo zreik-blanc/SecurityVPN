@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="592" viewBox="0 0 760 592" font-family="Arial, Helvetica, sans-serif" font-size="16" fill="#000">
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker></defs>
+<rect width="760" height="592" fill="#fff"/>
+<rect x="20" y="14" width="720" height="146" rx="10" fill="none" stroke="#555" stroke-width="1.5" stroke-dasharray="8 6"/>
+<text x="36" y="40" font-weight="bold" fill="#333">Home network · 10.77.1.0/24</text>
+<rect x="40" y="54" width="680" height="90" rx="8" fill="#fff" stroke="#000" stroke-width="1.5"/>
+<text x="58" y="82" font-size="18" font-weight="bold">Client (the laptop) · 10.77.1.10</text>
+<text x="58" y="106">Default route through the censor. Runs curl, the WireGuard client,</text>
+<text x="58" y="128">the SSH SOCKS proxy (ssh -D 1080) and tinyproxy for the browser.</text>
+<path d="M380 144 V188" stroke="#000" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="394" y="181" font-style="italic" fill="#333">every packet, tunnelled or not</text>
+<rect x="40" y="192" width="680" height="114" rx="8" fill="#E3E3E3" stroke="#000" stroke-width="2.5"/>
+<text x="58" y="220" font-size="18" font-weight="bold">Censor (the ISP) · 10.77.1.2 and 10.77.2.2</text>
+<text x="58" y="244">NAT for the home network. DPI rule: TCP reset for any packet</text>
+<text x="58" y="266">containing blocked.test. Demo step 5: drop UDP port 51820.</text>
+<text x="58" y="288">ML censor: tcpdump → random forest → iptables drop (AI_CENSOR).</text>
+<path d="M380 306 V324 H205 V370" fill="none" stroke="#000" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M380 324 H555 V370" fill="none" stroke="#000" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="20" y="340" width="720" height="236" rx="10" fill="none" stroke="#555" stroke-width="1.5" stroke-dasharray="8 6"/>
+<rect x="40" y="372" width="330" height="150" rx="8" fill="#fff" stroke="#000" stroke-width="1.5"/>
+<text x="58" y="400" font-size="18" font-weight="bold">VPN server · 10.77.2.20</text>
+<text x="58" y="426">WireGuard, UDP 51820</text>
+<text x="58" y="450">sshd for the SOCKS proxy, TCP 443</text>
+<text x="58" y="474">OpenVPN, UDP 1194 (benchmark)</text>
+<text x="58" y="498">Forwards tunnel traffic (NAT)</text>
+<rect x="390" y="372" width="330" height="150" rx="8" fill="#fff" stroke="#000" stroke-width="1.5"/>
+<text x="408" y="400" font-size="18" font-weight="bold">Web server · 10.77.2.30</text>
+<text x="408" y="426">nginx serving allowed.test and</text>
+<text x="408" y="450">blocked.test at the same address</text>
+<text x="408" y="474">Replies with the source address</text>
+<text x="408" y="498">HTTP and HTTPS, files up to 50 MB</text>
+<text x="36" y="560" font-weight="bold" fill="#333">Internet · 10.77.2.0/24</text>
+</svg>

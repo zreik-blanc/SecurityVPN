@@ -1,0 +1,41 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below, and the chapter listed under references."
+type: software
+title: "SecurityVPN: a Docker testbed for network censorship, circumvention and tunnel detection"
+abstract: >-
+  A simulated ISP blocks a website by name with deep packet inspection.
+  WireGuard gets past the block, an SSH SOCKS proxy on TCP port 443 gets past
+  a port block on WireGuard, and a random forest censor recognises both
+  tunnels from packet sizes and directions. A benchmark compares no tunnel,
+  WireGuard, OpenVPN and the SSH proxy. Everything runs in Docker on one machine.
+authors:
+  - family-names: Er
+    given-names: Mehmet Efe
+    affiliation: "Department of Computer Engineering, Gazi University"
+  - family-names: Sağıroğlu
+    given-names: Şeref
+    affiliation: "Department of Computer Engineering, Gazi University"
+    orcid: "https://orcid.org/0000-0003-0805-5818"
+version: "1.0"
+date-released: "2026-12-15"
+license: MIT
+repository-code: "https://github.com/zreik-blanc/SecurityVPN"
+keywords:
+  - Internet censorship
+  - deep packet inspection
+  - WireGuard
+  - VPN detection
+  - encrypted traffic classification
+  - random forest
+  - benchmarking
+references:
+  - type: generic
+    title: "Evading and Detecting Network Censorship: A Reproducible Docker Testbed with WireGuard, SSH and Machine Learning"
+    authors:
+      - family-names: Er
+        given-names: Mehmet Efe
+      - family-names: Sağıroğlu
+        given-names: Şeref
+        orcid: "https://orcid.org/0000-0003-0805-5818"
+    year: 2026
+    notes: "Book chapter for Hands-On Computer Security, Gazi University."

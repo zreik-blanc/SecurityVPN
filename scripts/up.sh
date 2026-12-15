@@ -4,9 +4,9 @@ set -euo pipefail
 
 REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SECRETS=$REPO_ROOT/secrets
-COMPOSE=(docker compose -f "$REPO_ROOT/lab/compose.yaml")
-# shellcheck source=../lab/.env
-source "$REPO_ROOT/lab/.env"
+COMPOSE=(docker compose -f "$REPO_ROOT/docker/compose.yaml")
+# shellcheck source=../docker/.env
+source "$REPO_ROOT/docker/.env"
 
 "${COMPOSE[@]}" build --quiet
 
@@ -119,4 +119,4 @@ CONF
 # settings to it from a helper that joins its network.
 docker run --rm --cap-add NET_ADMIN --network "container:$("${COMPOSE[@]}" ps -q site)" \
   securityvpn-lab real-packets.sh
-echo "Lab is up. Next: scripts/demo.sh"
+echo "Lab is up. Next: tests/demo.sh"

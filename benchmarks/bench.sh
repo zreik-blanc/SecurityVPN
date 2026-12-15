@@ -1,27 +1,28 @@
 #!/usr/bin/env bash
 # Benchmark: the same site reached four ways, directly, through WireGuard,
-# through OpenVPN and through the SSH proxy. Prints a table and saves it to
-# data/bench.md.
+# through OpenVPN and through the SSH proxy. Prints the tables and saves
+# them, every run and a chart to benchmarks/results/.
 # Setup and small requests are measured with the ISP adding delay, because
 # they are about round trips. Downloads are measured without it: with the
 # delay, a download ends before TCP reaches full speed, so it would measure
 # TCP's start-up instead of the tunnel.
-#   scripts/bench.sh
+#   benchmarks/bench.sh
 set -euo pipefail
 
 REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)
-COMPOSE=(docker compose -f "$REPO_ROOT/lab/compose.yaml")
-# shellcheck source=../lab/.env
-source "$REPO_ROOT/lab/.env"
+COMPOSE=(docker compose -f "$REPO_ROOT/docker/compose.yaml")
+# shellcheck source=../docker/.env
+source "$REPO_ROOT/docker/.env"
 
 WAYS=(direct wireguard openvpn ssh)
 SETUP_ROUNDS=10
 REQUEST_ROUNDS=10
 REQUESTS_PER_ROUND=5
 DOWNLOAD_ROUNDS=10
-RESULTS=$REPO_ROOT/data/bench.md
+RESULTS=$REPO_ROOT/benchmarks/results/bench.md
 # Every run as "way,metric,value", for anyone redoing the statistics.
-RAW_RESULTS=$REPO_ROOT/data/bench.csv
+RAW_RESULTS=$REPO_ROOT/benchmarks/results/bench.csv
+CHART=$REPO_ROOT/benchmarks/results/bench.svg
 # netem's default queue of 1000 packets overflows at full speed with this
 # much delay, and the drops would be measured as the tunnel's fault.
 NETEM_LIMIT=100000
@@ -106,7 +107,7 @@ rm -r "$raw"
   echo "# Benchmark: four ways to reach the site"
   echo
   echo "Measured on $(date +%Y-%m-%d) in the Docker lab, downloading a file of ${BENCH_FILE_KB} KB."
-  echo "Every run is in data/bench.csv."
+  echo "Every run is in benchmarks/results/bench.csv."
   echo
   client python3 /bench/stats.py <"$RAW_RESULTS"
   echo "- Setup and requests ran with the ISP adding ${BENCH_DELAY_MS} ms in each direction, as"
@@ -121,6 +122,7 @@ rm -r "$raw"
   echo "- Everything runs on one laptop, so compare the rows with each other. The"
   echo "  absolute numbers depend on this machine."
 } >"$RESULTS"
+client python3 /bench/plot.py <"$RAW_RESULTS" >"$CHART"
 
 echo
 cat "$RESULTS"

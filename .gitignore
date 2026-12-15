@@ -1,4 +1,9 @@
-docs/
 secrets/
 .superpowers/
-data/
+# Chapter drafts and working notes, not part of the release.
+drafts/
+docs/superpowers/
+# Made by the lab while it runs.
+data/model.pkl
+data/watch.log
+__pycache__/

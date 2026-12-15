@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="506" viewBox="0 0 760 506" font-family="Arial, Helvetica, sans-serif" font-size="16" fill="#000">
+<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)"><rect width="8" height="8" fill="#fff"/><line x1="0" y1="0" x2="0" y2="8" stroke="#000" stroke-width="2.5"/></pattern><pattern id="dots" patternUnits="userSpaceOnUse" width="7" height="7"><rect width="7" height="7" fill="#d9d9d9"/><circle cx="3.5" cy="3.5" r="1.4" fill="#000"/></pattern></defs>
+<rect width="760" height="506" fill="#fff"/>
+<text x="20" y="24" font-weight="bold">(a) Setup to first page, ms (n = 10 per way, 40 ms round trip)</text>
+<text x="138" y="65.0" text-anchor="end">No tunnel</text>
+<rect x="150" y="44" width="16.6" height="30" fill="#fff" stroke="#000" stroke-width="1.2"/>
+<path d="M166.1 59.0 H167.0 M166.1 52.0 V66.0 M167.0 52.0 V66.0" stroke="#000" stroke-width="1.5" fill="none"/>
+<text x="175.0" y="65.0">88 ± 2</text>
+<text x="138" y="109.0" text-anchor="end">WireGuard</text>
+<rect x="150" y="88" width="25.9" height="30" fill="#4d4d4d" stroke="#000" stroke-width="1.2"/>
+<path d="M175.6 103.0 H176.3 M175.6 96.0 V110.0 M176.3 96.0 V110.0" stroke="#000" stroke-width="1.5" fill="none"/>
+<text x="184.3" y="109.0">138 ± 2</text>
+<text x="138" y="153.0" text-anchor="end">OpenVPN</text>
+<rect x="150" y="132" width="291.5" height="30" fill="url(#hatch)" stroke="#000" stroke-width="1.2"/>
+<path d="M270.0 147.0 H612.9 M270.0 140.0 V154.0 M612.9 140.0 V154.0" stroke="#000" stroke-width="1.5" fill="none"/>
+<text x="620.9" y="153.0">1550 ± 912</text>
+<text x="138" y="197.0" text-anchor="end">SSH proxy</text>
+<rect x="150" y="176" width="120.5" height="30" fill="url(#dots)" stroke="#000" stroke-width="1.2"/>
+<path d="M263.9 191.0 H277.1 M263.9 184.0 V198.0 M277.1 184.0 V198.0" stroke="#000" stroke-width="1.5" fill="none"/>
+<text x="285.1" y="197.0">641 ± 35</text>
+<path d="M150 36 V214 H620" stroke="#000" stroke-width="1.2" fill="none"/>
+<path d="M150.0 214 V219" stroke="#000" stroke-width="1.2"/>
+<text x="150.0" y="236" text-anchor="middle" fill="#333">0</text>
+<path d="M244.0 214 V219" stroke="#000" stroke-width="1.2"/>
+<text x="244.0" y="236" text-anchor="middle" fill="#333">500</text>
+<path d="M338.0 214 V219" stroke="#000" stroke-width="1.2"/>
+<text x="338.0" y="236" text-anchor="middle" fill="#333">1000</text>
+<path d="M432.0 214 V219" stroke="#000" stroke-width="1.2"/>
+<text x="432.0" y="236" text-anchor="middle" fill="#333">1500</text>
+<path d="M526.0 214 V219" stroke="#000" stroke-width="1.2"/>
+<text x="526.0" y="236" text-anchor="middle" fill="#333">2000</text>
+<path d="M620.0 214 V219" stroke="#000" stroke-width="1.2"/>
+<text x="620.0" y="236" text-anchor="middle" fill="#333">2500</text>
+<text x="20" y="282" font-weight="bold">(b) Download throughput, Mbit/s (n = 10 per way, 50 MB file)</text>
+<text x="138" y="323.0" text-anchor="end">No tunnel</text>
+<rect x="150" y="302" width="401.3" height="30" fill="#fff" stroke="#000" stroke-width="1.2"/>
+<path d="M504.1 317.0 H598.5 M504.1 310.0 V324.0 M598.5 310.0 V324.0" stroke="#000" stroke-width="1.5" fill="none"/>
+<text x="606.5" y="323.0">3415 ± 402</text>
+<text x="138" y="367.0" text-anchor="end">WireGuard</text>
+<rect x="150" y="346" width="302.9" height="30" fill="#4d4d4d" stroke="#000" stroke-width="1.2"/>
+<path d="M413.1 361.0 H492.7 M413.1 354.0 V368.0 M492.7 354.0 V368.0" stroke="#000" stroke-width="1.5" fill="none"/>
+<text x="500.7" y="367.0">2578 ± 338</text>
+<text x="138" y="411.0" text-anchor="end">OpenVPN</text>
+<rect x="150" y="390" width="104.3" height="30" fill="url(#hatch)" stroke="#000" stroke-width="1.2"/>
+<path d="M231.2 405.0 H277.3 M231.2 398.0 V412.0 M277.3 398.0 V412.0" stroke="#000" stroke-width="1.5" fill="none"/>
+<text x="285.3" y="411.0">887 ± 196</text>
+<text x="138" y="455.0" text-anchor="end">SSH proxy</text>
+<rect x="150" y="434" width="186.7" height="30" fill="url(#dots)" stroke="#000" stroke-width="1.2"/>
+<path d="M321.9 449.0 H351.5 M321.9 442.0 V456.0 M351.5 442.0 V456.0" stroke="#000" stroke-width="1.5" fill="none"/>
+<text x="359.5" y="455.0">1589 ± 126</text>
+<path d="M150 294 V472 H620" stroke="#000" stroke-width="1.2" fill="none"/>
+<path d="M150.0 472 V477" stroke="#000" stroke-width="1.2"/>
+<text x="150.0" y="494" text-anchor="middle" fill="#333">0</text>
+<path d="M267.5 472 V477" stroke="#000" stroke-width="1.2"/>
+<text x="267.5" y="494" text-anchor="middle" fill="#333">1000</text>
+<path d="M385.0 472 V477" stroke="#000" stroke-width="1.2"/>
+<text x="385.0" y="494" text-anchor="middle" fill="#333">2000</text>
+<path d="M502.5 472 V477" stroke="#000" stroke-width="1.2"/>
+<text x="502.5" y="494" text-anchor="middle" fill="#333">3000</text>
+<path d="M620.0 472 V477" stroke="#000" stroke-width="1.2"/>
+<text x="620.0" y="494" text-anchor="middle" fill="#333">4000</text>
+</svg>

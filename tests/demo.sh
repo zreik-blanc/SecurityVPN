@@ -5,9 +5,9 @@
 set -euo pipefail
 
 REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)
-COMPOSE=(docker compose -f "$REPO_ROOT/lab/compose.yaml")
-# shellcheck source=../lab/.env
-source "$REPO_ROOT/lab/.env"
+COMPOSE=(docker compose -f "$REPO_ROOT/docker/compose.yaml")
+# shellcheck source=../docker/.env
+source "$REPO_ROOT/docker/.env"
 
 REQUEST_TIMEOUT=5
 CAPTURE_SECONDS=3

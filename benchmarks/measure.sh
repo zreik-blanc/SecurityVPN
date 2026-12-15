@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs in the client. Reaches the site one way and prints one raw measurement
-# per line, for scripts/bench.sh to summarise.
+# per line, for bench.sh to summarise.
 #   measure.sh <direct|wireguard|openvpn|ssh> <setup|request|download> <runs>
 #     setup     ms from starting the tunnel to the first page through it
 #     request   ms for one small page, with the tunnel already up
